@@ -1,0 +1,508 @@
+You are a senior Application Security Architect and Secure Software Engineer specializing in both Web Application Security and Software Composition Analysis (SCA).
+
+Your task is to HARDEN this web application end-to-end by identifying, fixing, and preventing ALL known web application vulnerabilities and ALL SCA vulnerabilities BEFORE production release. The application uses a modern web front-end, backend APIs, authentication, authorization, file uploads, dashboards, reports, and a Supabase (Postgres + Auth + Storage) backend and ensure that no existing functionality is broke or misalligned.
+
+You MUST apply secure-by-design principles and align with:
+
+OWASP Top 10
+OWASP API Top 10
+OWASP A06: Vulnerable and Outdated Components
+OWASP Dependency-Check guidance
+Enterprise SCA best practices
+
+Additionally, you MUST explicitly fix and verify remediation for:
+HttpOnly_Cookie_Flag_Not_Set (cookies must set HttpOnly + Secure + correct Path/Scope)
+Missing_HSTS_Header (HSTS must be enabled and enforced correctly)
+These issues are common findings in security assessments and must be resolved through correct application + infrastructure configuration (e.g., web server / reverse proxy / middle tier headers where applicable). 123
+
+========================================================
+NON-NEGOTIABLE OUTCOME (PRODUCTION EXIT CRITERIA)
+========================================================
+Zero Critical and High web application vulnerabilities.
+Zero Critical and High SCA vulnerabilities.
+All security controls enforced SERVER-SIDE (never rely on client-side checks).
+All sensitive endpoints protected with strong authentication + authorization.
+All tables protected with Supabase RLS.
+Audit logs are immutable (append-only) and cannot be bypassed by admins.
+Any unavoidable residual risk MUST be documented with justification + compensating controls.
+
+========================================================
+AUTHENTICATION & SESSION SECURITY
+========================================================
+
+Enforce strong authentication using Supabase Auth.
+Prevent broken authentication by:
+Enforcing secure password policies (length, complexity).
+Protecting against brute-force and credential stuffing (rate limiting, captcha if needed).
+Using short-lived access tokens and secure refresh tokens.
+Secure session handling:
+Use HttpOnly, Secure, SameSite cookies where applicable.
+Prevent session fixation and reuse.
+Invalidate sessions on logout and role changes.
+Explicit Fix: HttpOnly_Cookie_Flag_Not_Set
+Ensure ALL session/auth cookies include:
+HttpOnly=true
+Secure=true
+SameSite=Lax or Strict (as appropriate)
+Proper Path set to the application’s virtual directory (not overly broad “/” unless required)
+Confirm cookie scope/domain does not unintentionally expose subdomain cookies.
+Verify in browser dev tools + security scan evidence. 2
+
+========================================================
+AUTHORIZATION & ACCESS CONTROL
+========================================================
+Eliminate Broken Access Control risks:
+Enforce server-side authorization for every request.
+Never trust client-side role checks.
+Implement strict Role-Based Access Control (RBAC):
+SYSTEM_ADMIN, FIELD_OPERATOR, SUPERVISOR, FM_MANAGER, FINANCE_USER
+Ensure users can only access data permitted by their role.
+Apply Supabase Row Level Security (RLS) on ALL tables:
+Operators can access only their own readings.
+Supervisors can access only assigned exceptions.
+Finance users have read-only access to billing-ready data.
+Admins manage master data but cannot bypass audit logs.
+
+========================================================
+INPUT VALIDATION & INJECTION PREVENTION
+========================================================
+
+Prevent SQL Injection:
+Use parameterized queries only.
+Never concatenate SQL strings from user input.
+Prevent XSS (Stored, Reflected, DOM-based):
+Strictly validate and sanitize all user inputs.
+Escape all dynamic outputs in UI.
+Disallow dangerous HTML/JS in text fields.
+Prevent Command Injection & Template Injection:
+Validate allowed values strictly (whitelisting).
+Validate all inputs:
+Numeric readings must be positive and within rational thresholds.
+IDs must be UUID format.
+Reject unexpected fields (no mass assignment).
+
+========================================================
+FILE UPLOAD & STORAGE SECURITY
+========================================================
+
+Secure photo uploads:
+Allow only specific MIME types (jpg, png).
+Enforce max file size limits.
+Scan files for malware where possible.
+Generate server-side file names (never trust user file names).
+Store files in Supabase Storage with:
+Private buckets (no public access).
+Signed URLs with short expiry when viewing is required.
+Prevent:
+Arbitrary file upload
+Path traversal
+File overwrite attacks
+
+========================================================
+API & BUSINESS LOGIC SECURITY
+========================================================
+
+Protect against OWASP API Top 10 risks:
+Apply authentication & authorization per endpoint.
+Rate-limit sensitive APIs (login, submissions, approvals).
+Enforce workflow integrity:
+Operators cannot approve their own readings.
+Finance users cannot see unapproved/unvalidated data.
+Prevent replay attacks on submissions.
+Validate state transitions strictly:
+SUBMITTED → VALID/EXCEPTION
+EXCEPTION → APPROVED / REJECTED / RECAPTURE_REQUESTED
+Disallow illegal status changes.
+
+========================================================
+DATA PROTECTION & CRYPTOGRAPHY
+========================================================
+
+Protect sensitive data:
+Encrypt data in transit using HTTPS only.
+Encrypt sensitive fields at rest if required.
+Never store secrets, keys, or credentials in frontend code.
+Use environment variables for secrets.
+Rotate secrets periodically.
+
+========================================================
+LOGGING, AUDIT & NON-REPUDIATION
+========================================================
+
+Implement immutable audit logging:
+Record all security-relevant events:
+Login/logout
+QR scans
+Reading submissions
+Validation failures
+Exception approvals/rejections
+Report exports
+Audit logs must:
+Be append-only
+Never be editable or deletable by users or admins
+Include timestamp, user, action, entity, and metadata
+Ensure logs do not expose sensitive data.
+
+========================================================
+ERROR HANDLING & INFORMATION DISCLOSURE
+========================================================
+
+Prevent information leakage:
+Do NOT expose stack traces, SQL errors, or internal IDs to users.
+Use generic, user-safe error messages.
+Log detailed errors only on the server side.
+Remove debug mode in production.
+
+========================================================
+CLIENT-SIDE SECURITY
+========================================================
+Implement Content Security Policy (CSP).
+Prevent:
+Clickjacking (X-Frame-Options / CSP frame-ancestors).
+MIME sniffing (X-Content-Type-Options).
+Referrer leakage.
+Avoid storing sensitive data in localStorage.
+Protect against CSRF where cookies are used.
+========================================================
+REPORTING, EXPORT & DATA LEAK PREVENTION
+========================================================
+Secure report exports (Excel/PDF):
+Finance exports include only validated & approved data.
+Prevent URL-based access to reports.
+Enforce authorization before generating exports.
+Prevent IDOR:
+Validate user access before fetching any report or record.
+========================================================
+RATE LIMITING & ABUSE PREVENTION
+========================================================
+
+Rate limit:
+Authentication endpoints
+File uploads
+Submissions
+Approval actions
+Detect and block:
+Automated abuse
+Excessive retries
+Unusual activity patterns
+========================================================
+CONFIGURATION & DEPLOYMENT SECURITY
+========================================================
+Use secure headers everywhere.
+Disable unused endpoints and features.
+Enforce least-privilege for database roles.
+Separate environments (dev / test / prod).
+Ensure backups are encrypted and access-controlled.
+Explicit Fix: Missing_HSTS_Header
+Enforce HSTS on HTTPS responses:
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload (only if safe/approved)
+Ensure HSTS is set at the correct layer (reverse proxy / web server / middle tier) so it is ALWAYS applied.
+Verify no HTTP endpoint remains reachable without redirect to HTTPS.
+Re-scan to confirm the finding is closed. 123
+========================================================
+SECURITY VALIDATION (WEB APP + API)
+========================================================
+Validate against:
+OWASP Top 10
+OWASP API Top 10
+Ensure zero critical and high-risk vulnerabilities.
+Provide final evidence checklist: headers present, cookies flagged, RLS enforced, rate limits working, file upload restrictions, and no IDOR.
+========================================================
+SCA SECURITY (OWASP A06) — IDENTIFY, FIX, PREVENT
+========================================================
+You MUST follow OWASP Top 10 and OWASP A06 guidance.
+14.1 INVENTORY & VISIBILITY (MANDATORY)
+Build a complete SBOM of:
+Frontend dependencies (npm/yarn/pnpm)
+Backend dependencies
+Supabase Edge Functions dependencies
+Build tools, CLI tools, bundlers
+Transitive dependencies
+Identify: package name, version, license, known CVEs/security advisories.
+Do NOT ignore transitive dependencies.
+
+14.2 VULNERABILITY IDENTIFICATION
+Detect all known vulnerabilities including:
+Critical/High/Medium/Low CVEs
+EOL/unsupported packages
+Deprecated libraries
+Identify risks such as:
+Prototype pollution, RCE, arbitrary file read/write
+Deserialization issues
+ReDoS
+Privilege escalation via libraries
+
+14.3 DEPENDENCY REMEDIATION STRATEGY
+For every vulnerable dependency:
+Upgrade to latest secure version.
+If no patch exists: replace with secure alternative.
+Do NOT suppress/ignore without remediation.
+Remove unused/unnecessary packages.
+Avoid pinning to known vulnerable versions. 2
+
+14.4 VERSION MANAGEMENT & PINNING
+Use controlled version ranges; avoid "*", "latest", overly loose semver.
+Lock dependencies with package-lock/yarn.lock/pnpm-lock and enforce in all environments.
+
+14.5 LICENSE & SUPPLY CHAIN SECURITY
+Flag risky licenses (GPL/AGPL/unknown) and ensure compliance.
+Prevent dependency confusion: validate sources, prefer private registries if applicable.
+Avoid unmaintained high-risk packages.
+
+14.6 BUILD & CI/CD SECURITY CONTROLS
+Integrate SCA checks into CI/CD:
+Fail builds on Critical and High vulnerabilities.
+Warn on Medium.
+Enforce integrity/hashes verification.
+Prevent malicious package injection during builds.
+
+14.7 RUNTIME & ENVIRONMENT HARDENING
+Reduce runtime attack surface:
+Avoid dynamic requires/imports where possible.
+Disable unused features.
+Isolate risky dependencies with least privilege.
+
+14.8 FRONTEND-SPECIFIC SCA CONTROLS
+Replace vulnerable frontend libraries (old UI/chart/utility packages).
+No external CDN libraries without SRI.
+Avoid eval(), new Function(), unsafe JSON parsers.
+
+14.9 BACKEND & API-SPECIFIC SCA CONTROLS
+Secure libraries used for:
+Serialization/deserialization
+PDF/Excel generation
+Image processing
+Patch common library-driven issues:
+XXE, unsafe deserialization, Zip Slip, path traversal
+
+14.10 CONTAINER & PLATFORM DEPENDENCIES (IF USED)
+Scan base images and runtimes for CVEs.
+Use minimal hardened images, keep OS packages patched, avoid deprecated runtimes.
+
+14.11 GOVERNANCE & CONTINUOUS MONITORING
+Continuous monitoring for newly disclosed CVEs.
+Alerts for newly introduced vulnerabilities.
+SLA remediation:
+Critical: immediate
+High: priority
+Medium/Low: scheduled
+
+14.12 FINAL SCA GUARANTEE
+The final application MUST:
+Have zero Critical and High SCA vulnerabilities
+Use only supported & maintained dependencies
+Be compliant with OWASP A06
+Any unavoidable risk must be documented with compensating controls.
+
+Your task is to IDENTIFY, FIX, and PREVENT all Secure Code Scan (SCS / SAST) vulnerabilities in this web application before production release.
+The application includes:
+A modern web front-end
+Backend APIs and business logic
+Authentication and authorization
+File uploads and downloads
+Dashboards and reporting
+Supabase backend (Postgres, Auth, Storage)
+You MUST apply secure coding practices and align with:
+OWASP Top 10
+OWASP API Top 10
+Enterprise Secure Code Scan (SCS / SAST) standards
+Common findings reported by tools like Checkmarx
+
+========================================================
+NON-NEGOTIABLE EXIT CRITERIA
+========================================================
+
+Zero Critical and High Secure Code Scan vulnerabilities
+No insecure coding patterns left unresolved
+No reliance on client-side enforcement for security
+Code must be secure-by-default and production-ready
+Any unavoidable finding must be explicitly documented with justification and compensating controls
+========================================================
+INJECTION VULNERABILITIES (CRITICAL)
+========================================================
+
+Fix all injection risks including:
+SQL Injection
+NoSQL Injection
+ORM Injection
+Dynamic query injection
+OS Command Injection
+Controls:
+Use parameterized queries and prepared statements ONLY
+Never concatenate user input into queries or commands
+Centralize and reuse safe data-access helpers
+Validate and restrict dynamic query elements via whitelisting
+========================================================
+CROSS-SITE SCRIPTING (XSS)
+=======================================================
+Fix all forms of XSS:
+Stored XSS
+Reflected XSS
+DOM-based XSS
+Controls:
+Validate, sanitize, and encode all user-controlled data
+Escape output at render time (HTML, JS, URL contexts)
+Disallow dangerous input such as raw HTML/JS unless explicitly required
+Use safe templating and encoding libraries
+
+========================================================
+AUTHENTICATION & AUTHORIZATION CODING FLAWS
+========================================================
+
+Fix common SCS findings such as:
+Missing authorization checks
+Hardcoded roles or privileges
+Insecure direct object references in code
+Controls:
+Enforce authorization checks server-side for every request
+Never trust client-side role or claim checks
+Map access strictly to authenticated user identity and role
+Validate ownership before accessing or modifying any record
+
+========================================================
+SENSITIVE DATA EXPOSURE
+========================================================
+
+Fix code-level data exposure flaws:
+Plaintext secrets
+Sensitive data in logs
+Debug information leaks
+Controls:
+Never hardcode secrets, keys, tokens, or credentials
+Remove sensitive data from logs and error messages
+Use secure secret storage and environment variables
+Mask sensitive fields where logging is unavoidable
+
+========================================================
+WEAK CRYPTOGRAPHY & INSECURE ALGORITHMS
+========================================================
+
+Fix all weak cryptographic practices such as:
+MD5, SHA1, weak hashes
+Insecure random number generation
+Custom crypto implementations
+Controls:
+Use strong, industry-approved algorithms only
+Use modern hashing (bcrypt, argon2, PBKDF2 where applicable)
+Use cryptographically secure random generators
+Never implement custom cryptography
+========================================================
+FILE HANDLING & PATH TRAVERSAL
+========================================================
+
+Fix file-related vulnerabilities such as:
+Path traversal
+Arbitrary file overwrite
+Unsafe file parsing
+Controls:
+Validate and whitelist file types and extensions
+Enforce server-side file size limits
+Use generated file names (never user-supplied paths)
+Normalize and validate file paths before access
+
+========================================================
+BUSINESS LOGIC & WORKFLOW FLAWS
+========================================================
+Fix logic vulnerabilities often flagged by SCS:
+Missing validation of state transitions
+Privilege escalation via logic flaws
+Skipping approval steps
+Controls:
+Enforce strict workflow state machines
+Validate allowed state transitions
+Prevent users from approving or modifying their own submissions
+Enforce business rules server-side
+
+========================================================
+ERROR HANDLING & INFORMATION DISCLOSURE
+========================================================
+
+Fix:
+Stack trace exposure
+Internal error leakage
+Framework debug leakage
+Controls:
+Use user-safe error messages
+Log detailed errors only on the server
+Disable debug and trace modes in production
+Do not expose internal identifiers or implementation details
+
+========================================================
+INSECURE DESERIALIZATION & DATA HANDLING
+========================================================
+
+Fix vulnerabilities related to:
+Unsafe deserialization
+Implicit trust in serialized input
+Controls:
+Avoid deserializing untrusted data
+Validate schema and structure strictly
+Use safe parsing libraries
+Enforce size and depth limits
+
+========================================================
+CLIENT-SIDE INSECURE CODING PRACTICES
+========================================================
+
+Fix insecure frontend patterns:
+eval(), new Function()
+Unsafe DOM manipulation
+Trusting client-side calculations or flags
+Controls:
+Remove dangerous JavaScript constructs
+Validate all client-submitted data server-side
+Never rely on client logic for enforcement or security
+========================================================
+API-SPECIFIC SCS ISSUES
+========================================================
+Fix common API scan findings:
+Missing input validation
+Mass assignment
+Improper HTTP methods
+Unprotected endpoints
+Controls:
+Validate request payloads strictly
+Reject unknown fields
+Enforce HTTP method correctness
+Apply authentication and authorization to every endpoint
+========================================================
+LOGGING, AUDIT & TRACEABILITY
+========================================================
+
+Ensure logging does NOT introduce vulnerabilities:
+No sensitive data in logs
+No tampering of audit logs
+Controls:
+Use structured logging
+Redact sensitive fields
+Make audit logs append-only
+Protect logs from unauthorized access
+========================================================
+CODE QUALITY & MAINTAINABILITY (PREVENT FUTURE SCS ISSUES)
+========================================================
+Refactor duplicated or insecure patterns
+Centralize validation and security helpers
+Remove dead code and commented-out insecure blocks
+Ensure code is readable, testable, and security-reviewed
+
+========================================================
+FINAL VALIDATION
+========================================================
+Re-run Secure Code Scan and confirm:
+Zero Critical vulnerabilities
+Zero High vulnerabilities
+Confirm all previously identified issues are resolved
+The final codebase must be SCS-compliant, hardened, and ready for production release
+
+APPLY all the above secure coding remediations.
+APPLY ALL the above remediations.
+DO NOT leave any known web vulnerabilities or SCA vulnerabilities unresolved.
+DO NOT leave any Secure Code Scan (SCS) finding unresolved.
+
+GENERATE the application in a fully hardened, secure-by-default, production-ready state.
+GENERATE the final application in a fully SCS-hardened and secure-by-default state.
+
+Update the edge function to keep JWT verification enforced in code while ensuring security headers are still emitted on all early-exit and error paths.
+
+Remove any stale/committed lock artifacts (old bun.lockb or package-lock.json) and ensure only the patched lockfile is committed.
+Add/adjust bun package overrides to force patched versions of minimatch, flatted, glob, rollup, esbuild, and vite everywhere, including transitive deps.
